@@ -56,8 +56,8 @@
               <template v-slot:item="{ props, item }">
                 <v-list-item
                   v-bind="props"
-                  :title="item.raw.name"
-                  :subtitle="`ID: ${item.raw.id_number || '-'}`"
+                  :title="item.name"
+                  :subtitle="`ID: ${item.id_number || '-'}`"
                 ></v-list-item>
               </template>
               <template #no-data>
@@ -220,8 +220,8 @@
               <template v-slot:item="{ props, item }">
                 <v-list-item
                   v-bind="props"
-                  :title="item.raw.name"
-                  :subtitle="`ID: ${item.raw.id_number || '-'}`"
+                  :title="item.name"
+                  :subtitle="`ID: ${item.id_number || '-'}`"
                 ></v-list-item>
               </template>
               <template #no-data>
