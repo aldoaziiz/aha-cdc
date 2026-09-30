@@ -42,6 +42,9 @@
 
             <v-autocomplete
               v-model="selectedChild"
+              v-model:search="childLookup.search"
+              :loading="childLookup.loading"
+              no-filter
               :items="childrenOptions"
               item-title="name"
               item-value="id"
@@ -53,9 +56,16 @@
               <template v-slot:item="{ props, item }">
                 <v-list-item
                   v-bind="props"
-                  :title="item.name"
-                  :subtitle="`ID: ${item.id_number}`"
+                  :title="item.raw.name"
+                  :subtitle="`ID: ${item.raw.id_number || '-'}`"
                 ></v-list-item>
+              </template>
+              <template #no-data>
+                <v-list-item :title="childLookup.loading ? 'Memuat data...' : childLookup.error || 'Data tidak ditemukan'" />
+              </template>
+              <template #append-item>
+                <v-btn v-if="childLookup.error" block variant="text" @click.stop="childLookup.retry">Coba lagi</v-btn>
+                <v-btn v-else-if="childLookup.hasMore" block variant="text" :loading="childLookup.loading" @click.stop="childLookup.loadMore">Muat lainnya</v-btn>
               </template>
             </v-autocomplete>
 
@@ -196,6 +206,9 @@
 
             <v-autocomplete
               v-model="selectedGuardian"
+              v-model:search="guardianLookup.search"
+              :loading="guardianLookup.loading"
+              no-filter
               :items="guardiansOptions"
               item-title="name"
               item-value="id"
@@ -207,9 +220,16 @@
               <template v-slot:item="{ props, item }">
                 <v-list-item
                   v-bind="props"
-                  :title="item.name"
-                  :subtitle="`ID: ${item.id_number}`"
+                  :title="item.raw.name"
+                  :subtitle="`ID: ${item.raw.id_number || '-'}`"
                 ></v-list-item>
+              </template>
+              <template #no-data>
+                <v-list-item :title="guardianLookup.loading ? 'Memuat data...' : guardianLookup.error || 'Data tidak ditemukan'" />
+              </template>
+              <template #append-item>
+                <v-btn v-if="guardianLookup.error" block variant="text" @click.stop="guardianLookup.retry">Coba lagi</v-btn>
+                <v-btn v-else-if="guardianLookup.hasMore" block variant="text" :loading="guardianLookup.loading" @click.stop="guardianLookup.loadMore">Muat lainnya</v-btn>
               </template>
             </v-autocomplete>
 
@@ -402,7 +422,8 @@
 </style>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, reactive, onMounted, computed, watch } from 'vue'
+import { useRegistrationLookup } from '@/composables/useRegistrationLookup'
 import { useRouter } from 'vue-router'
 import logo from '@/assets/ahacdc-logo.jpeg'
 import api from '@/services/api'
@@ -443,8 +464,10 @@ const schoolClasses = ref([])
 const schoolEducations = ref([])
 const clinics = ref([])
 
-const childrenOptions = ref([])
-const guardiansOptions = ref([])
+const childLookup = reactive(useRegistrationLookup('/children', childMode, selectedChild))
+const guardianLookup = reactive(useRegistrationLookup('/guardians', guardianMode, selectedGuardian))
+const childrenOptions = computed(() => childLookup.items)
+const guardiansOptions = computed(() => guardianLookup.items)
 
 /* =========================
    FORM
@@ -593,15 +616,6 @@ watch(childMode, async (mode) => {
   // LAZY LOAD EXISTING
   // ======================
 
-  if (mode === 'existing' && !childrenOptions.value.length) {
-    try {
-      const res = await api.get('/children')
-
-      childrenOptions.value = res.data.data
-    } catch (err) {
-      console.error(err)
-    }
-  }
 })
 
 // GUARDIAN
@@ -657,15 +671,6 @@ watch(guardianMode, async (mode) => {
   // LAZY LOAD EXISTING
   // ======================
 
-  if (mode === 'existing' && !guardiansOptions.value.length) {
-    try {
-      const res = await api.get('/guardians')
-
-      guardiansOptions.value = res.data.data
-    } catch (err) {
-      console.error(err)
-    }
-  }
 })
 
 // saat program category berubah
