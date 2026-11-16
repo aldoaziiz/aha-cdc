@@ -72,6 +72,12 @@
           to="/registrations"
         ></v-list-item>
         <v-list-item
+          @click="setActiveMenu('Payments')"
+          :active="activeMenu === 'Payments'"
+          title="Payments"
+          to="/payments"
+        ></v-list-item>
+        <v-list-item
           @click="setActiveMenu('TherapySessions')"
           :active="activeMenu === 'TherapySessions'"
           title="Therapy Sessions"
@@ -138,6 +144,14 @@
           :active="activeMenu === 'ActivitySummaryReport'"
           title="Activity Summary"
           to="/reports/activity-summary"
+        ></v-list-item>
+
+        <v-list-item
+          v-if="authStore.isAdmin"
+          @click="setActiveMenu('BillingReport')"
+          :active="activeMenu === 'BillingReport'"
+          title="Billing"
+          to="/reports/billing"
         ></v-list-item>
       </v-list-group>
     </v-list>

@@ -323,7 +323,7 @@
             <div class="text-caption text-grey">Registration Number</div>
 
             <div class="font-weight-medium">
-              {{ selectedBilling.registration?.registration_number }}
+              {{ (selectedBilling.registrations || [selectedBilling.registration]).map(registration => registration?.registration_number).filter(Boolean).join(', ') }}
             </div>
           </v-col>
 
@@ -345,7 +345,7 @@
             <div class="text-caption text-grey">Child</div>
 
             <div class="font-weight-medium">
-              {{ selectedBilling.registration?.child?.name }}
+              {{ [...new Set((selectedBilling.registrations || [selectedBilling.registration]).map(registration => registration?.child?.name).filter(Boolean))].join(', ') }}
             </div>
           </v-col>
 
@@ -368,6 +368,9 @@
           class="d-flex justify-space-between py-2"
         >
           <div>
+            <div v-if="(selectedBilling.registrations || []).length > 1" class="text-caption text-medium-emphasis">
+              {{ item.registration?.registration_number }}
+            </div>
             {{ item.description }}
           </div>
 

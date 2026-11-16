@@ -29,6 +29,7 @@ import ActivityEdit from '@/components/ActivityEdit.vue'
 // reports
 import TherapistReport from '@/components/Reports/TherapistReport.vue'
 import ActivitySummaryReport from '@/components/Reports/ActivitySummaryReport.vue'
+import BillingReport from '@/components/Reports/BillingReport.vue'
 
 // help and support
 import HelpSupport from '@/components/HelpSupport.vue'
@@ -114,6 +115,11 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/registrations',
     component: Registrations,
+    meta: { layout: 'app', requiresAuth: true, allowedRoles: ['admin'] },
+  },
+  {
+    path: '/payments',
+    component: () => import('@/components/Transactions/Payments.vue'),
     meta: { layout: 'app', requiresAuth: true, allowedRoles: ['admin'] },
   },
   {
@@ -209,6 +215,16 @@ const routes: RouteRecordRaw[] = [
     path: '/reports/activity-summary',
     name: 'activity-summary-report',
     component: ActivitySummaryReport,
+    meta: {
+      layout: 'app',
+      requiresAuth: true,
+      allowedRoles: ['admin'],
+    },
+  },
+  {
+    path: '/reports/billing',
+    name: 'billing-report',
+    component: BillingReport,
     meta: {
       layout: 'app',
       requiresAuth: true,

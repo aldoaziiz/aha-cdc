@@ -36,8 +36,8 @@
             <v-col cols="12" md="6">
               <div class="text-caption text-grey">Registration Number</div>
 
-              <div class="font-weight-medium">
-                {{ invoice.registration.registration_number }}
+              <div v-for="registration in invoice.registrations || [invoice.registration]" :key="registration?.id" class="font-weight-medium">
+                {{ registration?.registration_number }}
               </div>
             </v-col>
 
@@ -45,7 +45,7 @@
               <div class="text-caption text-grey">Child</div>
 
               <div class="font-weight-medium">
-                {{ invoice.registration.child.name }}
+                {{ [...new Set((invoice.registrations || [invoice.registration]).map(registration => registration?.child?.name).filter(Boolean))].join(', ') }}
               </div>
             </v-col>
 
@@ -77,6 +77,9 @@
             class="d-flex justify-space-between py-2"
           >
             <div>
+              <div v-if="(invoice.registrations || []).length > 1" class="text-caption text-medium-emphasis">
+                {{ item.registration?.registration_number }}
+              </div>
               {{ item.description }}
             </div>
 
