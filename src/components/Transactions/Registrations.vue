@@ -273,6 +273,102 @@
     </v-card>
   </v-dialog>
 
+  <v-dialog v-model="billingGenerationDialog" max-width="850" scrollable persistent>
+    <v-card rounded="xl">
+      <v-card-title class="d-flex justify-space-between align-center">
+        <div class="text-h6 font-weight-bold">Generate Billing</div>
+        <v-btn icon variant="text" :disabled="billingGenerationLoading" @click="closeBillingGeneration">
+          <v-icon>mdi-close</v-icon>
+        </v-btn>
+      </v-card-title>
+      <v-divider />
+
+      <v-card-text v-if="billingPreviewLoading" class="py-8 text-center">
+        <v-progress-circular indeterminate color="primary" />
+        <div class="mt-3">Loading billing items...</div>
+      </v-card-text>
+
+      <v-card-text v-else-if="billingGenerationError && !billingPreview">
+        <v-alert type="error" variant="tonal">{{ billingGenerationError }}</v-alert>
+      </v-card-text>
+
+      <v-card-text v-else-if="billingPreview">
+        <div class="text-body-2 mb-4">
+          <div><strong>Registration:</strong> {{ billingPreview.registrations?.[0]?.registration_number }}</div>
+          <div><strong>Child:</strong> {{ billingPreview.registrations?.[0]?.child_name || '-' }}</div>
+        </div>
+
+        <v-alert type="info" variant="tonal" density="compact" class="mb-4">
+          Discounts are saved on this invoice only. Program prices will not be changed.
+        </v-alert>
+
+        <v-alert v-if="billingGenerationError" type="error" variant="tonal" class="mb-4">
+          {{ billingGenerationError }}
+        </v-alert>
+
+        <v-card v-for="item in billingDraftItems" :key="item.registration_program_id" variant="outlined" class="pa-4 mb-3">
+          <div class="d-flex justify-space-between flex-wrap ga-2">
+            <div class="font-weight-medium">{{ item.description }}</div>
+            <div class="text-body-2 text-medium-emphasis">
+              {{ formatCurrency(item.price) }} × {{ item.quantity }}
+            </div>
+          </div>
+          <v-row align="center" class="mt-2">
+            <v-col cols="12" sm="6">
+              <v-text-field
+                v-model.number="item.discount_amount"
+                type="number"
+                label="Discount Amount"
+                prefix="Rp"
+                min="0"
+                :max="item.subtotal"
+                step="1"
+                variant="outlined"
+                :error-messages="discountAmountError(item) ? [discountAmountError(item)] : []"
+              />
+            </v-col>
+            <v-col cols="12" sm="6">
+              <div class="text-caption text-medium-emphasis">After Discount</div>
+              <div v-if="discountAmountError(item)" class="font-weight-medium text-error">Fix invalid discount</div>
+              <div v-else class="font-weight-medium">{{ formatCurrency(netBillingItemTotal(item)) }}</div>
+            </v-col>
+          </v-row>
+        </v-card>
+
+        <v-divider class="my-4" />
+        <div class="d-flex justify-space-between py-1"><span>Subtotal</span><span>{{ formatCurrency(billingPreviewSubtotal) }}</span></div>
+        <div class="d-flex justify-space-between py-1">
+          <span>Discount</span>
+          <span v-if="hasInvalidBillingDiscount" class="text-error">Fix invalid discount</span>
+          <span v-else>{{ billingPreviewDiscount > 0 ? '-' + formatCurrency(billingPreviewDiscount) : '-' }}</span>
+        </div>
+        <div class="d-flex justify-space-between text-h6 font-weight-bold mt-2">
+          <span>Total</span>
+          <span v-if="billingPreviewTotal !== null">{{ formatCurrency(billingPreviewTotal) }}</span>
+          <span v-else class="text-error text-body-2">Fix invalid discount</span>
+        </div>
+        <v-alert v-if="billingPreviewTotal === 0" type="success" variant="tonal" density="compact" class="mt-4">
+          The invoice will be marked Paid automatically because its total is Rp0.
+        </v-alert>
+      </v-card-text>
+
+      <v-divider />
+      <v-card-actions class="pa-4">
+        <v-spacer />
+        <v-btn variant="text" :disabled="billingGenerationLoading" @click="closeBillingGeneration">Cancel</v-btn>
+        <v-btn
+          color="primary"
+          prepend-icon="mdi-file-document-check"
+          :loading="billingGenerationLoading"
+          :disabled="billingPreviewLoading || !billingDraftItems.length || hasInvalidBillingDiscount"
+          @click="submitGenerateBilling"
+        >
+          Generate
+        </v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+
   <v-dialog v-model="billingDialog" max-width="700" scrollable>
     <v-card rounded="xl">
       <v-card-title class="d-flex justify-space-between align-center">
@@ -372,10 +468,19 @@
               {{ item.registration?.registration_number }}
             </div>
             {{ item.description }}
+              <div class="text-caption text-medium-emphasis mt-1">
+                Subtotal {{ formatCurrency(item.subtotal) }}
+                <span v-if="Number(item.discount_amount) > 0"> · Discount -{{ formatCurrency(item.discount_amount) }}</span>
+              </div>
           </div>
 
-          <div class="font-weight-medium">
-            {{ formatCurrency(item.subtotal) }}
+          <div class="text-right">
+            <div v-if="Number(item.discount_amount) > 0" class="text-caption text-decoration-line-through text-medium-emphasis">
+              {{ formatCurrency(item.subtotal) }}
+            </div>
+            <div class="font-weight-medium">
+              {{ formatCurrency(netBillingItemTotal(item)) }}
+            </div>
           </div>
         </div>
 
@@ -394,12 +499,17 @@
 
         <v-divider class="my-4" />
 
-        <div class="d-flex justify-space-between font-weight-bold text-h6">
+        <div class="d-flex justify-space-between py-1">
+          <span>Subtotal</span>
+          <span>{{ formatCurrency(billingItemsSubtotal(selectedBilling.items)) }}</span>
+        </div>
+        <div class="d-flex justify-space-between py-1">
+          <span>Discount</span>
+          <span>{{ billingItemsDiscount(selectedBilling.items) > 0 ? '-' + formatCurrency(billingItemsDiscount(selectedBilling.items)) : '-' }}</span>
+        </div>
+        <div class="d-flex justify-space-between font-weight-bold text-h6 mt-2">
           <span>TOTAL</span>
-
-          <span>
-            {{ formatCurrency(selectedBilling.total_amount) }}
-          </span>
+          <span>{{ formatCurrency(selectedBilling.total_amount) }}</span>
         </div>
       </v-card-text>
       <v-divider />
@@ -415,7 +525,7 @@
 
         <!-- UNPAID -->
         <v-btn
-          v-if="Number(selectedBilling?.payment_status?.id) === 1"
+          v-if="Number(selectedBilling?.payment_status?.id) === 1 || (Number(selectedBilling?.payment_status?.id) === 3 && Number(selectedBilling?.total_amount) === 0 && !selectedBilling?.payment_receipt)"
           color="error"
           prepend-icon="mdi-close-circle"
           :loading="cancelBillingLoading"
@@ -512,6 +622,27 @@ const selectedRegistration = ref(null)
 const billingDialog = ref(false)
 const billingLoading = ref(false)
 const selectedBilling = ref(null)
+const billingGenerationDialog = ref(false)
+const billingPreviewLoading = ref(false)
+const billingGenerationLoading = ref(false)
+const billingGenerationError = ref('')
+const selectedRegistrationForBilling = ref(null)
+const billingPreview = ref(null)
+const billingDraftItems = ref([])
+const billingPreviewSubtotal = computed(() =>
+  billingDraftItems.value.reduce((sum, item) => sum + Number(item.subtotal || 0), 0),
+)
+const billingPreviewDiscount = computed(() =>
+  billingDraftItems.value.reduce((sum, item) => sum + Number(item.discount_amount || 0), 0),
+)
+const hasInvalidBillingDiscount = computed(() =>
+  billingDraftItems.value.some((item) => discountAmountError(item)),
+)
+const billingPreviewTotal = computed(() =>
+  hasInvalidBillingDiscount.value
+    ? null
+    : billingPreviewSubtotal.value - billingPreviewDiscount.value,
+)
 const cancelBillingLoading = ref(false)
 const snackbar = ref(false)
 const snackbarText = ref('')
@@ -650,32 +781,89 @@ const fetchData = async () => {
   }
 }
 
-// generate billing
-const generateBilling = async (item) => {
-  const confirmed = confirm(
-    'Generate billing?\n\nRegistration will be locked and can no longer be edited.',
-  )
+const netBillingItemTotal = (item) =>
+  Math.max(0, Number(item?.subtotal || 0) - Number(item?.discount_amount || 0))
 
-  if (!confirmed) {
-    return
+const billingItemsSubtotal = (items = []) =>
+  items.reduce((sum, item) => sum + Number(item.subtotal || 0), 0)
+
+const billingItemsDiscount = (items = []) =>
+  items.reduce((sum, item) => sum + Number(item.discount_amount || 0), 0)
+
+const discountAmountError = (item) => {
+  const rawAmount = item?.discount_amount
+  const amount = rawAmount === '' || rawAmount == null ? 0 : Number(rawAmount)
+  const subtotal = Number(item?.subtotal || 0)
+
+  if (!Number.isFinite(amount) || amount < 0 || !Number.isInteger(amount)) {
+    return 'Enter a whole rupiah amount of zero or more.'
+  }
+  if (amount > subtotal) {
+    return `Discount cannot exceed ${formatCurrency(subtotal)}.`
   }
 
+  return ''
+}
+
+const closeBillingGeneration = () => {
+  if (billingGenerationLoading.value) return
+  billingGenerationDialog.value = false
+  billingGenerationError.value = ''
+}
+
+// Load a server-priced snapshot before the admin enters discounts.
+const generateBilling = async (item) => {
+  selectedRegistrationForBilling.value = item
+  billingPreview.value = null
+  billingDraftItems.value = []
+  billingGenerationError.value = ''
+  billingGenerationDialog.value = true
+  billingPreviewLoading.value = true
+
   try {
-    pageActionText.value = 'Generating Billing...'
-
-    pageActionLoading.value = true
-
-    await api.post(`/registrations/${item.id}/generate-billing`)
-
-    await fetchData()
-
-    showSnackbar('Billing generated successfully')
+    const response = await api.get(`/registrations/${item.id}/billing-preview`)
+    billingPreview.value = response.data.data
+    billingDraftItems.value = (response.data.data.items || []).map((line) => ({
+      ...line,
+      discount_amount: 0,
+    }))
   } catch (error) {
     console.error(error)
-
-    showSnackbar(error.response?.data?.message || 'Failed to generate billing', 'error')
+    billingGenerationError.value = error.response?.data?.message || 'Failed to load billing preview.'
   } finally {
-    pageActionLoading.value = false
+    billingPreviewLoading.value = false
+  }
+}
+
+const submitGenerateBilling = async () => {
+  if (!selectedRegistrationForBilling.value || hasInvalidBillingDiscount.value) return
+
+  billingGenerationLoading.value = true
+  billingGenerationError.value = ''
+
+  try {
+    const response = await api.post(
+      `/registrations/${selectedRegistrationForBilling.value.id}/generate-billing`,
+      {
+        discounts: billingDraftItems.value.map((line) => ({
+          registration_program_id: line.registration_program_id,
+          discount_amount: line.discount_amount || 0,
+        })),
+      },
+    )
+
+    billingGenerationDialog.value = false
+    await fetchData()
+    showSnackbar(
+      Number(response.data.data.total_amount) === 0
+        ? 'Billing generated and marked Paid because the total is Rp0.'
+        : 'Billing generated successfully',
+    )
+  } catch (error) {
+    console.error(error)
+    billingGenerationError.value = error.response?.data?.message || 'Failed to generate billing.'
+  } finally {
+    billingGenerationLoading.value = false
   }
 }
 

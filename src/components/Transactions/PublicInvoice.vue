@@ -81,14 +81,32 @@
                 {{ item.registration?.registration_number }}
               </div>
               {{ item.description }}
+              <div class="text-caption text-medium-emphasis mt-1">
+                Subtotal {{ formatCurrency(item.subtotal) }}
+                <span v-if="Number(item.discount_amount) > 0"> · Diskon -{{ formatCurrency(item.discount_amount) }}</span>
+              </div>
             </div>
 
-            <div class="font-weight-medium">
-              {{ formatCurrency(item.subtotal) }}
+            <div class="text-right">
+              <div v-if="Number(item.discount_amount) > 0" class="text-caption text-decoration-line-through text-medium-emphasis">
+                {{ formatCurrency(item.subtotal) }}
+              </div>
+              <div class="font-weight-medium">
+                {{ formatCurrency(netItemTotal(item)) }}
+              </div>
             </div>
           </div>
 
           <v-divider class="my-6" />
+
+          <div class="d-flex justify-space-between py-1">
+            <span>Subtotal</span>
+            <span>{{ formatCurrency(invoiceSubtotal) }}</span>
+          </div>
+          <div class="d-flex justify-space-between py-1">
+            <span>Discount</span>
+            <span>{{ invoiceDiscount > 0 ? '-' + formatCurrency(invoiceDiscount) : '-' }}</span>
+          </div>
 
           <!-- TOTAL -->
           <div class="d-flex justify-space-between text-h6 font-weight-bold">
@@ -99,6 +117,30 @@
             </span>
           </div>
           <v-divider class="my-6" />
+
+          <!-- PAYMENT INFORMATION AND TERMS -->
+          <v-card class="payment-info-card mb-6" variant="tonal" color="primary">
+            <v-row>
+              <v-col cols="12" md="6">
+                <div class="text-subtitle-2 font-weight-bold mb-2">Informasi Pembayaran</div>
+                <div><strong>Bank:</strong> BSI</div>
+                <div><strong>No. Rekening:</strong> 7359174696</div>
+                <div><strong>Atas Nama:</strong> FAKIH NUR HUDA</div>
+              </v-col>
+
+              <v-col cols="12" md="6">
+                <div class="text-subtitle-2 font-weight-bold mb-2">Syarat dan Ketentuan</div>
+                <ol class="pl-5 mb-0">
+                  <li class="mb-2">Masa berlaku biaya registrasi adalah 1 (satu) tahun terhitung sejak tanggal registrasi.</li>
+                  <li>Pembayaran dilakukan melalui rekening BSI yang tercantum pada bagian Informasi Pembayaran.</li>
+                </ol>
+              </v-col>
+
+              <v-col cols="12" class="contact-note pt-4">
+                Jika Ayah/Bunda memiliki pertanyaan, silakan hubungi kami melalui WhatsApp. Kami dengan senang hati siap membantu. Terima kasih atas kepercayaan Ayah/Bunda kepada AHA! Child Development Center.
+              </v-col>
+            </v-row>
+          </v-card>
 
           <!-- UNPAID -->
           <div v-if="invoice.payment_status.id === 1">
@@ -133,6 +175,14 @@
             {{ invoice.admin_note }}
           </v-alert>
 
+          <v-alert
+            v-else-if="invoice.payment_status.id === 3 && Number(invoice.total_amount) === 0"
+            type="success"
+            variant="tonal"
+          >
+            No payment is due because the invoice has been fully discounted.
+          </v-alert>
+
           <!-- PAID -->
           <v-alert v-else-if="invoice.payment_status.id === 3" type="success" variant="tonal">
             Payment has been verified. Thank you.
@@ -147,7 +197,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/services/api'
 
@@ -156,6 +206,17 @@ const route = useRoute()
 const loading = ref(true)
 
 const invoice = ref(null)
+
+const invoiceSubtotal = computed(() =>
+  (invoice.value?.items ?? []).reduce((sum, item) => sum + Number(item.subtotal || 0), 0),
+)
+
+const invoiceDiscount = computed(() =>
+  (invoice.value?.items ?? []).reduce((sum, item) => sum + Number(item.discount_amount || 0), 0),
+)
+
+const netItemTotal = (item) =>
+  Math.max(0, Number(item?.subtotal || 0) - Number(item?.discount_amount || 0))
 
 const error = ref('')
 
@@ -250,5 +311,13 @@ onMounted(() => {
 .public-invoice-page {
   min-height: 100vh;
   background: #f5f5f5;
+}
+
+.payment-info-card {
+  padding: 8px 12px;
+}
+
+.contact-note {
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 </style>

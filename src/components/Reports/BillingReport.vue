@@ -157,6 +157,9 @@
           <template #item.total_billing="{ item }">
             <span class="text-no-wrap">{{ formatCurrency(item.total_billing) }}</span>
           </template>
+          <template #item.discount_amount="{ item }">
+            <span class="text-no-wrap">{{ formatCurrency(item.discount_amount) }}</span>
+          </template>
           <template #item.payment_status="{ item }">
             <v-chip size="small" :color="statusColor(item.payment_status)" variant="tonal">
               {{ item.payment_status || 'Unknown' }}
@@ -186,6 +189,7 @@ interface BillingRow {
   invoice_number: string
   child_name: string
   program_categories: string
+  discount_amount: number
   total_billing: number
   payment_status_id: number
   payment_status: string
@@ -232,6 +236,7 @@ const headers = [
   { title: 'Invoice Number', key: 'invoice_number', sortable: true, minWidth: '160px' },
   { title: 'Child Name', key: 'child_name', sortable: true, minWidth: '170px' },
   { title: 'Program Category', key: 'program_categories', sortable: true, minWidth: '190px' },
+  { title: 'Discount', key: 'discount_amount', sortable: true, align: 'end' as const, minWidth: '130px' },
   { title: 'Total Billing', key: 'total_billing', sortable: true, align: 'end' as const, minWidth: '145px' },
   { title: 'Payment Status', key: 'payment_status', sortable: true, minWidth: '130px' },
 ]
