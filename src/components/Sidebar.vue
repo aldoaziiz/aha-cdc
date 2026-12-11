@@ -153,6 +153,14 @@
           title="Billing"
           to="/reports/billing"
         ></v-list-item>
+
+        <v-list-item
+          v-if="authStore.isAdmin || authStore.isTherapist"
+          @click="setActiveMenu('AssessmentReports')"
+          :active="activeMenu === 'AssessmentReports'"
+          title="Assessment Reports"
+          to="/reports/assessment-reports"
+        ></v-list-item>
       </v-list-group>
     </v-list>
 

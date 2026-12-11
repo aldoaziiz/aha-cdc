@@ -30,6 +30,7 @@ import ActivityEdit from '@/components/ActivityEdit.vue'
 import TherapistReport from '@/components/Reports/TherapistReport.vue'
 import ActivitySummaryReport from '@/components/Reports/ActivitySummaryReport.vue'
 import BillingReport from '@/components/Reports/BillingReport.vue'
+import AssessmentReports from '@/components/Reports/AssessmentReports.vue'
 
 // help and support
 import HelpSupport from '@/components/HelpSupport.vue'
@@ -229,6 +230,16 @@ const routes: RouteRecordRaw[] = [
       layout: 'app',
       requiresAuth: true,
       allowedRoles: ['admin'],
+    },
+  },
+  {
+    path: '/reports/assessment-reports',
+    name: 'assessment-reports',
+    component: AssessmentReports,
+    meta: {
+      layout: 'app',
+      requiresAuth: true,
+      allowedRoles: ['admin', 'therapist'],
     },
   },
   {
