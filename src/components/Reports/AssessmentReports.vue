@@ -114,7 +114,7 @@
                 v-model="form.child_id"
                 v-model:search="childSearch"
                 :items="children"
-                item-title="name"
+                item-title="display_name"
                 item-value="id"
                 label="Anak"
                 variant="outlined"
@@ -308,7 +308,10 @@ const fetchChildren = async (term = '') => {
   childrenLoading.value = true
   try {
     const response = await api.get('/assessment-reports/children', { params: { search: term || undefined, per_page: 50 } })
-    const incoming = response.data.data || []
+    const incoming = (response.data.data || []).map((child) => ({
+      ...child,
+      display_name: `${child.name} — ${child.id_number || 'ID belum diisi'}`,
+    }))
     children.value = [...new Map([...children.value, ...incoming].map((child) => [child.id, child])).values()]
   } catch (error) {
     formError.value = error.response?.data?.message || 'Gagal memuat data anak.'

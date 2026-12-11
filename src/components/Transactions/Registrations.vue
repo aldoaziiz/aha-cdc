@@ -45,6 +45,11 @@
                 </div>
               </template>
 
+              <!-- CHILD ID NUMBER -->
+              <template v-slot:item.child.id_number="{ item }">
+                {{ item.child?.id_number || '-' }}
+              </template>
+
               <!-- BIRTH DATE -->
               <template v-slot:item.child.birth_date="{ item }">
                 {{ formatDate(item.child?.birth_date) }}
@@ -734,6 +739,12 @@ const headers = [
   {
     title: 'Child Name',
     key: 'child',
+  },
+
+  {
+    title: 'Child ID No.',
+    key: 'child.id_number',
+    sortable: false,
   },
 
   {
