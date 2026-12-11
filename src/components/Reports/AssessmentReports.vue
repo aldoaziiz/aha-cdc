@@ -65,6 +65,12 @@
               <v-list-item prepend-icon="mdi-eye-outline" title="Lihat" @click="openView(item)" />
               <v-list-item prepend-icon="mdi-file-pdf-box" title="Preview PDF" @click="previewPdf(item.id)" />
               <v-list-item
+                prepend-icon="mdi-download"
+                title="Download PDF"
+                :disabled="downloadLoading"
+                @click="downloadPdf(item.id)"
+              />
+              <v-list-item
                 v-if="isOwner(item) && item.status === 'draft'"
                 prepend-icon="mdi-pencil-outline"
                 title="Edit Draft"
@@ -166,6 +172,15 @@
           <v-spacer />
           <v-btn variant="text" :disabled="saving" @click="closeEditor">Tutup</v-btn>
           <v-btn variant="outlined" prepend-icon="mdi-file-pdf-box" :loading="previewLoading" @click="previewPdf()">Preview PDF</v-btn>
+          <v-btn
+            variant="outlined"
+            prepend-icon="mdi-download"
+            :loading="downloadLoading"
+            :disabled="saving"
+            @click="downloadPdf()"
+          >
+            Download PDF
+          </v-btn>
           <v-btn v-if="editable" color="primary" prepend-icon="mdi-content-save-outline" :loading="saving" @click="saveDraft">Simpan Draft</v-btn>
           <v-btn
             v-if="editable && reportId"
@@ -213,6 +228,7 @@ const editorOpen = ref(false)
 const editorLoading = ref(false)
 const saving = ref(false)
 const previewLoading = ref(false)
+const downloadLoading = ref(false)
 const formError = ref('')
 const reportId = ref(null)
 const editorMode = ref('create')
@@ -471,13 +487,20 @@ const deleteReport = async (item) => {
   }
 }
 
-const previewPdf = async (id) => {
-  let targetId = id
-  if (!targetId && editable.value) {
+const resolvePdfTargetId = async (id) => {
+  let targetId = id || reportId.value
+
+  if (editorOpen.value && editable.value) {
     const saved = await saveDraft({ silent: true })
-    if (!saved) return
+    if (!saved) return null
     targetId = reportId.value
   }
+
+  return targetId || null
+}
+
+const previewPdf = async (id) => {
+  const targetId = await resolvePdfTargetId(id)
   if (!targetId) return
 
   previewLoading.value = true
@@ -490,6 +513,35 @@ const previewPdf = async (id) => {
     notify(error.response?.data?.message || 'Gagal membuat preview PDF.', 'error')
   } finally {
     previewLoading.value = false
+  }
+}
+
+const downloadPdf = async (id) => {
+  const targetId = await resolvePdfTargetId(id)
+  if (!targetId) return
+
+  downloadLoading.value = true
+  let downloadUrl
+  try {
+    const response = await api.get(`/assessment-reports/${targetId}/pdf`, { responseType: 'blob' })
+    const pdfBlob = new Blob([response.data], { type: 'application/pdf' })
+    downloadUrl = URL.createObjectURL(pdfBlob)
+
+    const link = document.createElement('a')
+    link.href = downloadUrl
+    link.download = `assessment-report-${targetId}.pdf`
+    link.style.display = 'none'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+
+    window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000)
+    notify('PDF mulai diunduh. Buka file dari daftar unduhan perangkat.')
+  } catch (error) {
+    if (downloadUrl) URL.revokeObjectURL(downloadUrl)
+    notify(error.response?.data?.message || 'Gagal mengunduh PDF.', 'error')
+  } finally {
+    downloadLoading.value = false
   }
 }
 
